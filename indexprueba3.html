@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Vocacional | Orientación Profesional</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'primary-blue': '#1e40af',
+                        'secondary-yellow': '#facc15',
+                        'text-dark': '#1f2937',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        .full-screen {
+            min-height: 100vh;
+        }
+
+        .question-option:hover {
+            background-color: #e5e7eb;
+        }
+
+        .question-option.selected {
+            background-color: #bfdbfe;
+            border-color: #1e40af;
+            border-width: 2px;
+        }
+    </style>
+</head>
+<body class="font-sans bg-gray-50 text-text-dark">
+
+    <div id="app-container" class="max-w-4xl mx-auto p-4 md:p-8">
+
+        <!-- 1. Pantalla de Inicio -->
+        <section id="home-screen" class="full-screen flex flex-col justify-center items-center text-center p-4">
+            <h1 class="text-5xl md:text-6xl font-extrabold text-primary-blue mb-4">
+                Tu Brújula Profesional
+            </h1>
+            <p class="text-xl md:text-2xl text-gray-700 mb-8 max-w-2xl">
+                Descubre la carrera o área profesional que mejor se adapta a tus intereses, habilidades y personalidad.
+            </p>
+            <div class="space-y-4">
+                <button onclick="startTest()" class="bg-secondary-yellow text-primary-blue font-bold text-xl py-3 px-8 rounded-xl shadow-lg hover:shadow-xl transition duration-300 transform hover:scale-105">
+                    ¡Comenzar Test Vocacional!
+                </button>
+            </div>
+        </section>
+
+        <!-- 2. Test Vocacional (Oculto por defecto) -->
+        <section id="test-screen" class="hidden py-8">
+            <h2 class="text-4xl font-bold text-primary-blue mb-6 border-b-2 border-secondary-yellow pb-2">
+                Cuestionario de Orientación
+            </h2>
+            <p class="text-gray-600 mb-8">
+                Selecciona la opción que mejor te describa en cada pregunta. No hay respuestas correctas o incorrectas.
+            </p>
+
+            <div id="questions-container">
+                <!-- Las preguntas se inyectarán aquí por JavaScript -->
+            </div>
+
+            <div class="flex justify-between items-center mt-10">
+                <button id="prev-button" onclick="navigateQuestion(-1)" class="bg-gray-300 text-gray-800 font-semibold py-2 px-6 rounded-lg shadow-md hover:bg-gray-400 transition duration-200 hidden">
+                    &larr; Anterior
+                </button>
+                <button id="next-button" onclick="navigateQuestion(1)" class="bg-primary-blue text-white font-semibold py-2 px-6 rounded-lg shadow-md hover:bg-blue-700 transition duration-200">
+                    Siguiente &rarr;
+                </button>
+                <button id="submit-button" onclick="calculateResults()" class="bg-secondary-yellow text-primary-blue font-bold py-2 px-8 rounded-lg shadow-md hover:bg-yellow-500 transition duration-200 hidden">
+                    Ver Resultados
+                </button>
+            </div>
+
+            <div id="progress-bar" class="w-full bg-gray-200 rounded-full h-2.5 mt-8">
+                <div id="progress-fill" class="bg-primary-blue h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+        </section>
+
+        <!-- 3. Pantalla de Resultados Personalizados y Recomendaciones Académicas (Oculto por defecto) -->
+        <section id="results-screen" class="hidden py-8">
+            <h2 class="text-4xl font-bold text-primary-blue mb-6 border-b-2 border-secondary-yellow pb-2">
+                ¡Tus Resultados Personalizados!
+            </h2>
+            <p id="result-summary" class="text-xl text-gray-700 mb-8">
+                Basado en tus respuestas, hemos identificado las siguientes áreas profesionales y carreras que mejor se ajustan a tu perfil.
+            </p>
+
+            <div id="recommended-professions" class="space-y-6">
+                <!-- Las profesiones recomendadas se inyectarán aquí -->
+            </div>
+
+            <div id="academic-recommendations" class="mt-10 p-6 bg-blue-50 rounded-xl shadow-inner">
+                <h3 class="text-2xl font-bold text-primary-blue mb-4">
+                    Recomendaciones Académicas
+                </h3>
+                <p id="academic-text" class="text-gray-700">
+                    Para fortalecer tu camino en estas áreas, te sugerimos enfocarte en:
+                </p>
+                <ul id="academic-list" class="list-disc list-inside text-gray-700 space-y-2 mt-4 ml-4">
+                    <!-- Las sugerencias se inyectarán aquí -->
+                </ul>
+            </div>
+
+            <button onclick="window.location.reload()" class="mt-10 bg-primary-blue text-white font-bold py-3 px-8 rounded-xl shadow-lg hover:bg-blue-700 transition duration-300">
+                Volver al Inicio
+            </button>
+        </section>
+    </div>
+
+    <script>
+        const AREAS = {
+            T: { name: "Tecnología/Ciencias Aplicadas", color: "bg-green-100", border: "border-green-500", text: "text-green-800" },
+            A: { name: "Artes/Creatividad y Diseño", color: "bg-purple-100", border: "border-purple-500", text: "text-purple-800" },
+            B: { name: "Negocios/Finanzas y Liderazgo", color: "bg-red-100", border: "border-red-500", text: "text-red-800" },
+            S: { name: "Social/Salud y Humanidades", color: "bg-yellow-100", border: "border-yellow-500", text: "text-yellow-800" },
+        };
+
+        const PROFESSIONS = {
+            'T': [
+                { name: "Ingeniero de Software", desc: "Diseña, desarrolla y mantiene sistemas y aplicaciones informáticas.", related: ["Ingeniería de Sistemas", "Ciencia de Datos", "Matemáticas Aplicadas"] },
+                { name: "Investigador Científico", desc: "Realiza estudios y experimentos para aumentar el conocimiento en áreas de física, química o biología.", related: ["Física", "Biología", "Química"] }
+            ],
+            'A': [
+                { name: "Diseñador Gráfico/UX", desc: "Crea conceptos visuales, layouts y el diseño de la experiencia de usuario para medios digitales e impresos.", related: ["Diseño Gráfico", "Artes Digitales", "Comunicación Visual"] },
+                { name: "Arquitecto", desc: "Planifica, diseña y supervisa la construcción de edificios y estructuras.", related: ["Arquitectura", "Diseño de Interiores"] }
+            ],
+            'B': [
+                { name: "Director de Marketing", desc: "Supervisa las estrategias para promocionar productos o servicios y analizar el mercado.", related: ["Administración de Empresas", "Marketing", "Economía"] },
+                { name: "Consultor Financiero", desc: "Asesora a individuos o empresas en la gestión de inversiones, presupuestos y planificación financiera.", related: ["Finanzas", "Contabilidad"] }
+            ],
+            'S': [
+                { name: "Psicólogo Clínico", desc: "Evalúa y trata trastornos mentales, emocionales y del comportamiento.", related: ["Psicología", "Psiquiatría"] },
+                { name: "Trabajador Social", desc: "Ayuda a individuos y comunidades a enfrentar y resolver problemas sociales.", related: ["Trabajo Social", "Sociología", "Derecho"] }
+            ]
+        };
+
+        const QUESTIONS = [
+            { text: "¿Qué actividad prefieres en tu tiempo libre?", options: [
+                { text: "Desarmar y armar objetos o programar.", score: { T: 3 } },
+                { text: "Pintar, escribir o crear música.", score: { A: 3 } },
+                { text: "Planificar un viaje o negociar un precio.", score: { B: 3 } },
+                { text: "Ser voluntario o conversar con amigos.", score: { S: 3 } }
+            ]},
+            { text: "¿Qué se te da más fácil?", options: [
+                { text: "Resolver problemas lógicos o matemáticos complejos.", score: { T: 3 } },
+                { text: "Expresarte con claridad y diseñar presentaciones.", score: { A: 3 } },
+                { text: "Organizar eventos y gestionar recursos.", score: { B: 3 } },
+                { text: "Escuchar a los demás y mediar conflictos.", score: { S: 3 } }
+            ]},
+            { text: "¿Qué asignatura te resulta más atractiva?", options: [
+                { text: "Física, Química o Informática.", score: { T: 3 } },
+                { text: "Literatura, Artes Plásticas o Música.", score: { A: 3 } },
+                { text: "Economía, Contabilidad o Administración.", score: { B: 3 } },
+                { text: "Historia, Filosofía o Psicología.", score: { S: 3 } }
+            ]},
+            { text: "¿Cómo te describirían mejor?", options: [
+                { text: "Lógico, preciso y analítico.", score: { T: 3 } },
+                { text: "Original, imaginativo y expresivo.", score: { A: 3 } },
+                { text: "Decidido, ambicioso y persuasivo.", score: { B: 3 } },
+                { text: "Empático, cooperativo y paciente.", score: { S: 3 } }
+            ]},
+            { text: "¿Qué tipo de ambiente laboral prefieres?", options: [
+                { text: "Uno donde se resuelvan desafíos técnicos constantemente.", score: { T: 3 } },
+                { text: "Uno que fomente la innovación visual y conceptual.", score: { A: 3 } },
+                { text: "Uno con metas claras, dirección de equipos y toma de decisiones.", score: { B: 3 } },
+                { text: "Uno centrado en el bienestar de las personas o la comunidad.", score: { S: 3 } }
+            ]},
+            { text: "Prefieres investigar sobre el futuro de la Inteligencia Artificial que sobre la historia del arte.", options: [
+                { text: "Totalmente de acuerdo", score: { T: 2 } },
+                { text: "De acuerdo", score: { T: 1 } },
+                { text: "En desacuerdo", score: { A: 1 } },
+                { text: "Totalmente en desacuerdo", score: { A: 2 } }
+            ]},
+            { text: "El trabajo en equipo es más importante que la autonomía.", options: [
+                { text: "Totalmente de acuerdo", score: { S: 2, B: 1 } },
+                { text: "De acuerdo", score: { S: 1, B: 0 } },
+                { text: "En desacuerdo", score: { T: 1, A: 1 } },
+                { text: "Totalmente en desacuerdo", score: { T: 2, A: 2 } }
+            ]},
+            { text: "Te atrae la idea de vender un producto o servicio.", options: [
+                { text: "Totalmente de acuerdo", score: { B: 2 } },
+                { text: "De acuerdo", score: { B: 1 } },
+                { text: "En desacuerdo", score: { A: 1 } },
+                { text: "Totalmente en desacuerdo", score: { T: 1, S: 1 } }
+            ]},
+            { text: "Usarías tu tiempo libre para leer sobre avances médicos o sociales.", options: [
+                { text: "Totalmente de acuerdo", score: { S: 2 } },
+                { text: "De acuerdo", score: { S: 1 } },
+                { text: "En desacuerdo", score: { T: 1, B: 1 } },
+                { text: "Totalmente en desacuerdo", score: { T: 2, B: 2 } }
+            ]},
+            { text: "El detalle técnico es más importante que el concepto abstracto.", options: [
+                { text: "Totalmente de acuerdo", score: { T: 2 } },
+                { text: "De acuerdo", score: { T: 1 } },
+                { text: "En desacuerdo", score: { A: 1 } },
+                { text: "Totalmente en desacuerdo", score: { A: 2 } }
+            ]},
+        ];
+
+        let currentQuestionIndex = 0;
+        let userAnswers = {};
+
+        let scores = { T: 0, A: 0, B: 0, S: 0 };
+
+        function showHomeScreen() {
+            document.getElementById('home-screen').classList.remove('hidden');
+            document.getElementById('test-screen').classList.add('hidden');
+            document.getElementById('results-screen').classList.add('hidden');
+        }
+
+        function startTest() {
+            document.getElementById('home-screen').classList.add('hidden');
+            document.getElementById('test-screen').classList.remove('hidden');
+            currentQuestionIndex = 0;
+            userAnswers = {};
+            scores = { T: 0, A: 0, B: 0, S: 0 };
+            renderQuestion(currentQuestionIndex);
+        }
+
+        function renderQuestion(index) {
+            const container = document.getElementById('questions-container');
+            const questionData = QUESTIONS[index];
+
+            let html = `
+                <div class="question-card bg-white p-6 rounded-xl shadow-lg border border-gray-200">
+                    <p class="text-xl font-semibold mb-6 text-primary-blue">
+                        Pregunta ${index + 1} de ${QUESTIONS.length}:
+                    </p>
+                    <p class="text-2xl font-bold mb-8">${questionData.text}</p>
+                    <div class="space-y-4">
+            `;
+
+            questionData.options.forEach((option, optionIndex) => {
+                const isSelected = userAnswers[index] === optionIndex;
+                const selectedClass = isSelected ? 'selected' : '';
+
+                html += `
+                    <label class="question-option block border border-gray-300 p-4 rounded-lg cursor-pointer transition duration-150 ${selectedClass}">
+                        <input type="radio" name="q${index}" value="${optionIndex}" class="hidden"
+                                onchange="handleAnswer(${index}, ${optionIndex})"
+                                ${isSelected ? 'checked' : ''}>
+                        <span class="text-lg">${option.text}</span>
+                    </label>
+                `;
+            });
+
+            html += `
+                    </div>
+                </div>
+            `;
+            container.innerHTML = html;
+
+            const prevBtn = document.getElementById('prev-button');
+            const nextBtn = document.getElementById('next-button');
+            const submitBtn = document.getElementById('submit-button');
+
+            prevBtn.classList.toggle('hidden', index === 0);
+
+            if (index === QUESTIONS.length - 1) {
+                nextBtn.classList.add('hidden');
+                submitBtn.classList.remove('hidden');
+            } else {
+                nextBtn.classList.remove('hidden');
+                submitBtn.classList.add('hidden');
+            }
+
+            nextBtn.disabled = userAnswers[index] === undefined;
+
+            updateProgressBar();
+        }
+
+        function handleAnswer(qIndex, oIndex) {
+            userAnswers[qIndex] = oIndex;
+
+            const options = document.querySelectorAll(`.question-option`);
+            options.forEach((label, idx) => {
+                label.classList.remove('selected');
+                if (idx === oIndex) {
+                    label.classList.add('selected');
+                }
+            });
+
+            const nextBtn = document.getElementById('next-button');
+            if (nextBtn) nextBtn.disabled = false;
+
+            if (qIndex === QUESTIONS.length - 1) {
+                document.getElementById('submit-button').classList.remove('hidden');
+            }
+        }
+
+        function navigateQuestion(direction) {
+            if (userAnswers[currentQuestionIndex] === undefined && direction > 0) {
+                return;
+            }
+
+            const newIndex = currentQuestionIndex + direction;
+
+            if (newIndex >= 0 && newIndex < QUESTIONS.length) {
+                currentQuestionIndex = newIndex;
+                renderQuestion(currentQuestionIndex);
+            }
+        }
+
+        function updateProgressBar() {
+            const answeredCount = Object.keys(userAnswers).length;
+            const percentage = (answeredCount / QUESTIONS.length) * 100;
+            document.getElementById('progress-fill').style.width = `${percentage}%`;
+        }
+
+        function calculateResults() {
+            scores = { T: 0, A: 0, B: 0, S: 0 };
+
+            for (const qIndex in userAnswers) {
+                const oIndex = userAnswers[qIndex];
+                const optionScore = QUESTIONS[qIndex].options[oIndex].score;
+
+                for (const area in optionScore) {
+                    if (scores.hasOwnProperty(area)) {
+                        scores[area] += optionScore[area];
+                    }
+                }
+            }
+
+            const finalScores = Object.keys(scores).map(key => ({
+                area: key,
+                score: scores[key],
+                name: AREAS[key].name
+            }));
+
+            finalScores.sort((a, b) => b.score - a.score);
+
+            const topAreas = finalScores.slice(0, 2);
+
+            displayResults(topAreas);
+        }
+
+        function displayResults(topAreas) {
+            document.getElementById('test-screen').classList.add('hidden');
+            document.getElementById('results-screen').classList.remove('hidden');
+
+            const recommendationsContainer = document.getElementById('recommended-professions');
+            recommendationsContainer.innerHTML = '';
+            const academicList = document.getElementById('academic-list');
+            academicList.innerHTML = '';
+
+            let academicSuggestions = new Set();
+            let summaryText = `Basado en tus intereses, habilidades y personalidad, tus áreas profesionales más fuertes son: <span class="font-bold text-primary-blue">${topAreas.map(a => a.name).join(' y ')}</span>.`;
+            document.getElementById('result-summary').innerHTML = summaryText;
+
+            topAreas.forEach((areaData, index) => {
+                const areaKey = areaData.area;
+                const areaInfo = AREAS[areaKey];
+                const professionOptions = PROFESSIONS[areaKey];
+                const profession = professionOptions[0];
+
+                const justification = getJustification(areaKey, areaData.score);
+
+                const resultCard = document.createElement('div');
+                resultCard.className = `p-6 rounded-xl shadow-xl border-l-4 ${areaInfo.border} ${areaInfo.color}`;
+                resultCard.innerHTML = `
+                    <h4 class="text-3xl font-bold ${areaInfo.text} mb-3">${profession.name} (${areaInfo.name})</h4>
+                    <p class="text-lg text-gray-800 mb-4">${profession.desc}</p>
+                    
+                    <h5 class="text-xl font-semibold text-primary-blue mt-6 mb-2">Justificación Personalizada</h5>
+                    <p class="text-gray-600 italic">${justification}</p>
+                `;
+                recommendationsContainer.appendChild(resultCard);
+
+                professionOptions.forEach(p => {
+                    p.related.forEach(study => academicSuggestions.add(study));
+                });
+            });
+
+            academicSuggestions.forEach(study => {
+                const listItem = document.createElement('li');
+                listItem.textContent = study;
+                academicList.appendChild(listItem);
+            });
+        }
+
+        function getJustification(areaKey, score) {
+            let base = `Obtuviste una puntuación alta (${score} puntos) en esta área, lo cual indica una fuerte inclinación.`;
+            switch(areaKey) {
+                case 'T':
+                    return `${base} Esto se debe a que tus respuestas muestran una marcada preferencia por el pensamiento lógico, la resolución de problemas técnicos y el interés en la informática y las ciencias exactas. Tienes un perfil analítico.`;
+                case 'A':
+                    return `${base} Esto se debe a que tus respuestas revelan una afinidad por la expresión creativa, el diseño, la comunicación visual y las artes. Posees una personalidad imaginativa y original.`;
+                case 'B':
+                    return `${base} Esto se debe a que tus respuestas indican un fuerte interés en la planificación, la gestión de recursos, el liderazgo de equipos y las áreas de negocios y finanzas. Muestras un perfil ambicioso y persuasivo.`;
+                case 'S':
+                    return `${base} Esto se debe a que tus respuestas reflejan una profunda empatía, un interés en el bienestar social, la mediación de conflictos y una preferencia por las humanidades y la ayuda a la comunidad. Tienes un perfil cooperativo y social.`;
+                default:
+                    return base;
+            }
+        }
+
+        window.onload = showHomeScreen;
+    </script>
+</body>
+</html>
